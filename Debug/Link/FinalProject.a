@@ -1,0 +1,1972 @@
+;#include <alcd.h>
+;#include <mega16.h>
+;PCODE: $00000000 VOL: 0
+	#ifndef __SLEEP_DEFINED__
+;PCODE: $00000001 VOL: 0
+	#define __SLEEP_DEFINED__
+;PCODE: $00000002 VOL: 0
+	.EQU __se_bit=0x40
+;PCODE: $00000003 VOL: 0
+	.EQU __sm_mask=0xB0
+;PCODE: $00000004 VOL: 0
+	.EQU __sm_powerdown=0x20
+;PCODE: $00000005 VOL: 0
+	.EQU __sm_powersave=0x30
+;PCODE: $00000006 VOL: 0
+	.EQU __sm_standby=0xA0
+;PCODE: $00000007 VOL: 0
+	.EQU __sm_ext_standby=0xB0
+;PCODE: $00000008 VOL: 0
+	.EQU __sm_adc_noise_red=0x10
+;PCODE: $00000009 VOL: 0
+	.SET power_ctrl_reg=mcucr
+;PCODE: $0000000A VOL: 0
+	#endif
+;PCODE: $0000000B VOL: 0
+;PCODE: $0000000C VOL: 0
+;#include <delay.h>
+;#include <stdio.h>
+;#include <string.h>
+;#include <stdbool.h>
+;#include <stdlib.h>
+;
+;#define R1 PORTC.0
+;#define R2 PORTC.1
+;#define R3 PORTC.2
+;#define R4 PORTC.3
+;#define C1 PINC.4
+;#define C2 PINC.5
+;#define C3 PINC.6
+;#define C4 PINC.7
+;
+;#define ADC_Max 1024
+;#define ADC_Vref 5.00
+;#define ADC_Step (ADC_Vref/ADC_Max)
+;
+;#define servo_pos_max 1000
+;#define servo_pos_min 500
+;
+;
+;unsigned char keypad_init(void);
+;void Timer2_init(void);                     //keypad initiation
+;
+;void Timer1_init(void);
+;void ICR1_access(unsigned int input_data);
+;void OCR1A_access(unsigned int input_data);
+;void OCR1B_access(unsigned int input_data);
+;void TCNT1_access(unsigned int input_data); //for TimerCounter1 initiation
+;
+;void ADC_init(void);
+;unsigned int ADC_conversion(void);          //for ADC initiation
+;
+;void UART_init(void);                       //for UART initiation
+;void UART_write(unsigned char input_data);
+;unsigned char UART_read(void);
+;
+;
+;unsigned char number = 0;                   //for keypad initiation
+;
+;unsigned char ss = 0;
+;unsigned char mm = 12;
+;unsigned char hh = 18;
+;
+;unsigned int inactivity_counter = 0;        //Sleep mode timer
+;bool keeplooping = true;                    //Switch check loop
+;unsigned char reset_counter = 1;           //Reset timer
+;
+;int x = 0;
+;
+;unsigned char RX_data = 0;                  //UART_read result
+;bool RX_flag = false;
+;unsigned char RX_data_array[] = {0};
+;unsigned char RX_data_index = 0;
+;
+;void main(void)
+; 0000 003D {
+
+	.CSEG
+;PCODE: $0000000D VOL: 0
+; 0000 003E     int adc_number = 0;
+; 0000 003F     float input_voltage = 0;
+; 0000 0040     float temp = 0;
+; 0000 0041 
+; 0000 0042     unsigned char lcd_array[20] = {0};
+; 0000 0043     unsigned char keypad_number = 0;
+; 0000 0044     //unsigned char last_keypad_number = 13;
+; 0000 0045 
+; 0000 0046     unsigned int servo_pos = servo_pos_min;
+; 0000 0047     OCR1A_access(servo_pos_min);                //start servo
+;PCODE: $0000000E VOL: 0
+;PCODE: $0000000F VOL: 0
+;PCODE: $00000010 VOL: 0
+;PCODE: $00000011 VOL: 0
+;PCODE: $00000012 VOL: 0
+;	adc_number -> R16,R17
+;	input_voltage -> Y+24
+;	temp -> Y+20
+;	lcd_array -> Y+0
+;	keypad_number -> R19
+;	servo_pos -> R20,R21
+;PCODE: $00000013 VOL: 0
+;PCODE: $00000014 VOL: 0
+;PCODE: $00000015 VOL: 0
+;PCODE: $00000016 VOL: 0
+;PCODE: $00000017 VOL: 0
+;PCODE: $00000018 VOL: 0
+;PCODE: $00000019 VOL: 0
+;PCODE: $0000001A VOL: 0
+; 0000 0048 
+; 0000 0049     DDRC = 0x0F;
+;PCODE: $0000001B VOL: 0
+;PCODE: $0000001C VOL: 0
+; 0000 004A     PORTC = 0xFF;                            //for keypad initiation
+;PCODE: $0000001D VOL: 0
+;PCODE: $0000001E VOL: 0
+; 0000 004B 
+; 0000 004C     DDRA.7 = 1;                             //for Buzzer
+;PCODE: $0000001F VOL: 0
+;PCODE: $00000020 VOL: 0
+; 0000 004D 
+; 0000 004E     DDRA.1 = 1;                             //for Backlight
+;PCODE: $00000021 VOL: 0
+;PCODE: $00000022 VOL: 0
+; 0000 004F     PORTA.1 = 1;
+;PCODE: $00000023 VOL: 0
+;PCODE: $00000024 VOL: 0
+; 0000 0050 
+; 0000 0051     DDRA.3 = 0;                             //for Reset
+;PCODE: $00000025 VOL: 0
+;PCODE: $00000026 VOL: 0
+; 0000 0052     DDRA.4 = 0;
+;PCODE: $00000027 VOL: 0
+;PCODE: $00000028 VOL: 0
+; 0000 0053     PORTA.3 = 1;
+;PCODE: $00000029 VOL: 0
+;PCODE: $0000002A VOL: 0
+; 0000 0054     PORTA.4 = 1;
+;PCODE: $0000002B VOL: 0
+;PCODE: $0000002C VOL: 0
+; 0000 0055 
+; 0000 0056     lcd_init(16);
+;PCODE: $0000002D VOL: 0
+;PCODE: $0000002E VOL: 0
+; 0000 0057     lcd_clear();
+;PCODE: $0000002F VOL: 0
+; 0000 0058 
+; 0000 0059     lcd_gotoxy(4,0);
+;PCODE: $00000030 VOL: 0
+;PCODE: $00000031 VOL: 0
+;PCODE: $00000032 VOL: 0
+;PCODE: $00000033 VOL: 0
+; 0000 005A     lcd_puts("WELCOME");
+;PCODE: $00000034 VOL: 0
+;PCODE: $00000035 VOL: 0
+;PCODE: $00000036 VOL: 0
+; 0000 005B     lcd_gotoxy(1,1);
+;PCODE: $00000037 VOL: 0
+;PCODE: $00000038 VOL: 0
+;PCODE: $00000039 VOL: 0
+;PCODE: $0000003A VOL: 0
+; 0000 005C     lcd_puts("Muhammad Najafi");
+;PCODE: $0000003B VOL: 0
+;PCODE: $0000003C VOL: 0
+;PCODE: $0000003D VOL: 0
+; 0000 005D 
+; 0000 005E     delay_ms(1000);
+;PCODE: $0000003E VOL: 0
+;PCODE: $0000003F VOL: 0
+; 0000 005F 
+; 0000 0060     lcd_clear();
+;PCODE: $00000040 VOL: 0
+; 0000 0061 
+; 0000 0062     Timer2_init();                          //TimerCounter2 initiation
+;PCODE: $00000041 VOL: 0
+; 0000 0063     Timer1_init();                          //TimerCounter1 initiation
+;PCODE: $00000042 VOL: 0
+; 0000 0064 
+; 0000 0065     ADC_init();                             //ADC initiaion
+;PCODE: $00000043 VOL: 0
+; 0000 0066 
+; 0000 0067     UART_init();                            //UART initiation
+;PCODE: $00000044 VOL: 0
+; 0000 0068 
+; 0000 0069 
+; 0000 006A     #asm("SEI")
+;PCODE: $00000045 VOL: 0
+	SEI
+;PCODE: $00000046 VOL: 0
+; 0000 006B 
+; 0000 006C while (1)
+;PCODE: $00000047 VOL: 0
+; 0000 006D     {
+; 0000 006E 
+; 0000 006F             while(keeplooping == true)
+;PCODE: $00000048 VOL: 0
+;PCODE: $00000049 VOL: 0
+;PCODE: $0000004A VOL: 0
+;PCODE: $0000004B VOL: 0
+; 0000 0070             {
+; 0000 0071                 keypad_number = keypad_init();
+;PCODE: $0000004C VOL: 0
+;PCODE: $0000004D VOL: 0
+; 0000 0072                 PORTA.1 = 1;
+;PCODE: $0000004E VOL: 0
+;PCODE: $0000004F VOL: 0
+; 0000 0073                 switch(keypad_number)
+;PCODE: $00000050 VOL: 0
+;PCODE: $00000051 VOL: 0
+; 0000 0074                 {
+; 0000 0075                     case 1:
+;PCODE: $00000052 VOL: 0
+;PCODE: $00000053 VOL: 0
+; 0000 0076                         lcd_clear();
+;PCODE: $00000054 VOL: 0
+; 0000 0077                         lcd_gotoxy(0,0);
+;PCODE: $00000055 VOL: 0
+;PCODE: $00000056 VOL: 0
+;PCODE: $00000057 VOL: 0
+;PCODE: $00000058 VOL: 0
+; 0000 0078                         lcd_puts("Real Time Clock");
+;PCODE: $00000059 VOL: 0
+;PCODE: $0000005A VOL: 0
+;PCODE: $0000005B VOL: 0
+; 0000 0079 
+; 0000 007A                         while(keypad_number != 13)
+;PCODE: $0000005C VOL: 0
+;PCODE: $0000005D VOL: 0
+;PCODE: $0000005E VOL: 0
+;PCODE: $0000005F VOL: 0
+; 0000 007B                         {
+; 0000 007C                             inactivity_counter = 0;
+;PCODE: $00000060 VOL: 0
+; 0000 007D                             if ((ss % 2) == 0)
+;PCODE: $00000061 VOL: 0
+;PCODE: $00000062 VOL: 0
+;PCODE: $00000063 VOL: 0
+;PCODE: $00000064 VOL: 0
+;PCODE: $00000065 VOL: 0
+;PCODE: $00000066 VOL: 0
+; 0000 007E                             {
+; 0000 007F                                 sprintf(lcd_array, "Time= %02d:%02d" , hh, mm);
+;PCODE: $00000067 VOL: 0
+;PCODE: $00000068 VOL: 0
+;PCODE: $00000069 VOL: 0
+;PCODE: $0000006A VOL: 0
+;PCODE: $0000006B VOL: 0
+;PCODE: $0000006C VOL: 0
+;PCODE: $0000006D VOL: 0
+;PCODE: $0000006E VOL: 0
+;PCODE: $0000006F VOL: 0
+;PCODE: $00000070 VOL: 0
+;PCODE: $00000071 VOL: 0
+;PCODE: $00000072 VOL: 0
+;PCODE: $00000073 VOL: 0
+;PCODE: $00000074 VOL: 0
+;PCODE: $00000075 VOL: 0
+; 0000 0080                                 lcd_gotoxy(2,1);
+;PCODE: $00000076 VOL: 0
+;PCODE: $00000077 VOL: 0
+;PCODE: $00000078 VOL: 0
+;PCODE: $00000079 VOL: 0
+; 0000 0081                                 lcd_puts(lcd_array);
+;PCODE: $0000007A VOL: 0
+;PCODE: $0000007B VOL: 0
+; 0000 0082                             }
+; 0000 0083                             else
+;PCODE: $0000007C VOL: 0
+;PCODE: $0000007D VOL: 0
+; 0000 0084                             {
+; 0000 0085                                 sprintf(lcd_array , "Time= %02d %02d" , hh, mm);
+;PCODE: $0000007E VOL: 0
+;PCODE: $0000007F VOL: 0
+;PCODE: $00000080 VOL: 0
+;PCODE: $00000081 VOL: 0
+;PCODE: $00000082 VOL: 0
+;PCODE: $00000083 VOL: 0
+;PCODE: $00000084 VOL: 0
+;PCODE: $00000085 VOL: 0
+;PCODE: $00000086 VOL: 0
+;PCODE: $00000087 VOL: 0
+;PCODE: $00000088 VOL: 0
+;PCODE: $00000089 VOL: 0
+;PCODE: $0000008A VOL: 0
+;PCODE: $0000008B VOL: 0
+;PCODE: $0000008C VOL: 0
+; 0000 0086                                 lcd_gotoxy(2,1);
+;PCODE: $0000008D VOL: 0
+;PCODE: $0000008E VOL: 0
+;PCODE: $0000008F VOL: 0
+;PCODE: $00000090 VOL: 0
+; 0000 0087                                 lcd_puts(lcd_array);
+;PCODE: $00000091 VOL: 0
+;PCODE: $00000092 VOL: 0
+; 0000 0088                             }
+;PCODE: $00000093 VOL: 0
+; 0000 0089 
+; 0000 008A                             keypad_number = keypad_init();
+;PCODE: $00000094 VOL: 0
+;PCODE: $00000095 VOL: 0
+; 0000 008B                         }
+;PCODE: $00000096 VOL: 0
+;PCODE: $00000097 VOL: 0
+; 0000 008C 
+; 0000 008D                     break;
+;PCODE: $00000098 VOL: 0
+; 0000 008E 
+; 0000 008F                     case 2:
+;PCODE: $00000099 VOL: 0
+;PCODE: $0000009A VOL: 0
+;PCODE: $0000009B VOL: 0
+; 0000 0090                         lcd_clear();
+;PCODE: $0000009C VOL: 0
+; 0000 0091                         lcd_gotoxy(1,0);
+;PCODE: $0000009D VOL: 0
+;PCODE: $0000009E VOL: 0
+;PCODE: $0000009F VOL: 0
+;PCODE: $000000A0 VOL: 0
+; 0000 0092                         lcd_puts("Motor Rotation");
+;PCODE: $000000A1 VOL: 0
+;PCODE: $000000A2 VOL: 0
+;PCODE: $000000A3 VOL: 0
+; 0000 0093                         lcd_gotoxy(0,1);
+;PCODE: $000000A4 VOL: 0
+;PCODE: $000000A5 VOL: 0
+;PCODE: $000000A6 VOL: 0
+;PCODE: $000000A7 VOL: 0
+; 0000 0094                         lcd_puts("<Left     Right>");
+;PCODE: $000000A8 VOL: 0
+;PCODE: $000000A9 VOL: 0
+;PCODE: $000000AA VOL: 0
+; 0000 0095 
+; 0000 0096                         while(keypad_number != 13)
+;PCODE: $000000AB VOL: 0
+;PCODE: $000000AC VOL: 0
+;PCODE: $000000AD VOL: 0
+;PCODE: $000000AE VOL: 0
+; 0000 0097                         {
+; 0000 0098 
+; 0000 0099                             inactivity_counter = 0;
+;PCODE: $000000AF VOL: 0
+; 0000 009A 
+; 0000 009B 
+; 0000 009C                             R1 = 1; R2 = 1; R3 = 1; R4 = 0;
+;PCODE: $000000B0 VOL: 0
+;PCODE: $000000B1 VOL: 0
+;PCODE: $000000B2 VOL: 0
+;PCODE: $000000B3 VOL: 0
+;PCODE: $000000B4 VOL: 0
+;PCODE: $000000B5 VOL: 0
+;PCODE: $000000B6 VOL: 0
+;PCODE: $000000B7 VOL: 0
+; 0000 009D                             delay_ms(1);
+;PCODE: $000000B8 VOL: 0
+;PCODE: $000000B9 VOL: 0
+;PCODE: $000000BA VOL: 0
+; 0000 009E                             if(C1 == 0)
+;PCODE: $000000BB VOL: 0
+;PCODE: $000000BC VOL: 0
+;PCODE: $000000BD VOL: 0
+; 0000 009F                             {
+; 0000 00A0                                 keypad_number = 13;     //13 is back button
+;PCODE: $000000BE VOL: 0
+;PCODE: $000000BF VOL: 0
+; 0000 00A1                                 break;
+;PCODE: $000000C0 VOL: 0
+; 0000 00A2                             }
+; 0000 00A3                             else if(C4 == 0)
+;PCODE: $000000C1 VOL: 0
+;PCODE: $000000C2 VOL: 0
+;PCODE: $000000C3 VOL: 0
+;PCODE: $000000C4 VOL: 0
+;PCODE: $000000C5 VOL: 0
+; 0000 00A4                             {
+; 0000 00A5                                 delay_ms(10);
+;PCODE: $000000C6 VOL: 0
+;PCODE: $000000C7 VOL: 0
+;PCODE: $000000C8 VOL: 0
+; 0000 00A6                                 if(servo_pos < servo_pos_max)
+;PCODE: $000000C9 VOL: 0
+;PCODE: $000000CA VOL: 0
+;PCODE: $000000CB VOL: 0
+; 0000 00A7                                 {
+; 0000 00A8                                     servo_pos++;
+;PCODE: $000000CC VOL: 0
+;PCODE: $000000CD VOL: 0
+; 0000 00A9                                     OCR1A_access(servo_pos);
+;PCODE: $000000CE VOL: 0
+;PCODE: $000000CF VOL: 0
+; 0000 00AA                                 }
+; 0000 00AB 
+; 0000 00AC                             }
+;PCODE: $000000D0 VOL: 0
+; 0000 00AD 
+; 0000 00AE                             R1 = 1; R2 = 1; R3 = 0; R4 = 1;
+;PCODE: $000000D1 VOL: 0
+;PCODE: $000000D2 VOL: 0
+;PCODE: $000000D3 VOL: 0
+;PCODE: $000000D4 VOL: 0
+;PCODE: $000000D5 VOL: 0
+;PCODE: $000000D6 VOL: 0
+;PCODE: $000000D7 VOL: 0
+;PCODE: $000000D8 VOL: 0
+;PCODE: $000000D9 VOL: 0
+;PCODE: $000000DA VOL: 0
+; 0000 00AF                             delay_ms(1);
+;PCODE: $000000DB VOL: 0
+;PCODE: $000000DC VOL: 0
+;PCODE: $000000DD VOL: 0
+; 0000 00B0                             if(C4 == 0)
+;PCODE: $000000DE VOL: 0
+;PCODE: $000000DF VOL: 0
+;PCODE: $000000E0 VOL: 0
+; 0000 00B1                             {
+; 0000 00B2                                 delay_ms(10);
+;PCODE: $000000E1 VOL: 0
+;PCODE: $000000E2 VOL: 0
+;PCODE: $000000E3 VOL: 0
+; 0000 00B3                                 if(servo_pos > servo_pos_min)
+;PCODE: $000000E4 VOL: 0
+;PCODE: $000000E5 VOL: 0
+;PCODE: $000000E6 VOL: 0
+; 0000 00B4                                 {
+; 0000 00B5                                     servo_pos--;
+;PCODE: $000000E7 VOL: 0
+;PCODE: $000000E8 VOL: 0
+; 0000 00B6                                     OCR1A_access(servo_pos);
+;PCODE: $000000E9 VOL: 0
+;PCODE: $000000EA VOL: 0
+; 0000 00B7                                 }
+; 0000 00B8 
+; 0000 00B9                             }
+;PCODE: $000000EB VOL: 0
+; 0000 00BA 
+; 0000 00BB                         }
+;PCODE: $000000EC VOL: 0
+;PCODE: $000000ED VOL: 0
+;PCODE: $000000EE VOL: 0
+; 0000 00BC 
+; 0000 00BD                     break;
+;PCODE: $000000EF VOL: 0
+; 0000 00BE 
+; 0000 00BF                     case 3:
+;PCODE: $000000F0 VOL: 0
+;PCODE: $000000F1 VOL: 0
+;PCODE: $000000F2 VOL: 0
+; 0000 00C0                         lcd_clear();
+;PCODE: $000000F3 VOL: 0
+; 0000 00C1                         lcd_gotoxy(6,0);
+;PCODE: $000000F4 VOL: 0
+;PCODE: $000000F5 VOL: 0
+;PCODE: $000000F6 VOL: 0
+;PCODE: $000000F7 VOL: 0
+; 0000 00C2                         lcd_puts("LM35");
+;PCODE: $000000F8 VOL: 0
+;PCODE: $000000F9 VOL: 0
+;PCODE: $000000FA VOL: 0
+; 0000 00C3                         lcd_gotoxy(0,1);
+;PCODE: $000000FB VOL: 0
+;PCODE: $000000FC VOL: 0
+;PCODE: $000000FD VOL: 0
+;PCODE: $000000FE VOL: 0
+; 0000 00C4                         lcd_puts("Temperature:");
+;PCODE: $000000FF VOL: 0
+;PCODE: $00000100 VOL: 0
+;PCODE: $00000101 VOL: 0
+; 0000 00C5 
+; 0000 00C6                         while(keypad_number != 13)
+;PCODE: $00000102 VOL: 0
+;PCODE: $00000103 VOL: 0
+;PCODE: $00000104 VOL: 0
+;PCODE: $00000105 VOL: 0
+; 0000 00C7                         {
+; 0000 00C8                             inactivity_counter = 0;
+;PCODE: $00000106 VOL: 0
+; 0000 00C9                             keypad_number = keypad_init();
+;PCODE: $00000107 VOL: 0
+;PCODE: $00000108 VOL: 0
+; 0000 00CA 
+; 0000 00CB                             adc_number = ADC_conversion();
+;PCODE: $00000109 VOL: 0
+;PCODE: $0000010A VOL: 0
+; 0000 00CC 
+; 0000 00CD                             input_voltage = adc_number * ADC_Step;               //Vin -> float number
+;PCODE: $0000010B VOL: 0
+;PCODE: $0000010C VOL: 0
+;PCODE: $0000010D VOL: 0
+;PCODE: $0000010E VOL: 0
+;PCODE: $0000010F VOL: 0
+; 0000 00CE                             temp = input_voltage * 100;
+;PCODE: $00000110 VOL: 0
+;PCODE: $00000111 VOL: 0
+;PCODE: $00000112 VOL: 0
+;PCODE: $00000113 VOL: 0
+; 0000 00CF 
+; 0000 00D0                             sprintf(lcd_array , "    T: %4.2f   " , temp);
+;PCODE: $00000114 VOL: 0
+;PCODE: $00000115 VOL: 0
+;PCODE: $00000116 VOL: 0
+;PCODE: $00000117 VOL: 0
+;PCODE: $00000118 VOL: 0
+;PCODE: $00000119 VOL: 0
+;PCODE: $0000011A VOL: 0
+;PCODE: $0000011B VOL: 0
+;PCODE: $0000011C VOL: 0
+;PCODE: $0000011D VOL: 0
+;PCODE: $0000011E VOL: 0
+; 0000 00D1                             lcd_gotoxy(0,1);
+;PCODE: $0000011F VOL: 0
+;PCODE: $00000120 VOL: 0
+;PCODE: $00000121 VOL: 0
+;PCODE: $00000122 VOL: 0
+; 0000 00D2                             lcd_puts(lcd_array);
+;PCODE: $00000123 VOL: 0
+;PCODE: $00000124 VOL: 0
+; 0000 00D3 
+; 0000 00D4                         }
+;PCODE: $00000125 VOL: 0
+;PCODE: $00000126 VOL: 0
+; 0000 00D5                     break;
+;PCODE: $00000127 VOL: 0
+; 0000 00D6 
+; 0000 00D7                     case 4:
+;PCODE: $00000128 VOL: 0
+;PCODE: $00000129 VOL: 0
+;PCODE: $0000012A VOL: 0
+; 0000 00D8                         lcd_clear();
+;PCODE: $0000012B VOL: 0
+; 0000 00D9                         lcd_gotoxy(0,0);
+;PCODE: $0000012C VOL: 0
+;PCODE: $0000012D VOL: 0
+;PCODE: $0000012E VOL: 0
+;PCODE: $0000012F VOL: 0
+; 0000 00DA                         lcd_puts("     Input:     ");
+;PCODE: $00000130 VOL: 0
+;PCODE: $00000131 VOL: 0
+;PCODE: $00000132 VOL: 0
+; 0000 00DB                         lcd_gotoxy(0,1);
+;PCODE: $00000133 VOL: 0
+;PCODE: $00000134 VOL: 0
+;PCODE: $00000135 VOL: 0
+;PCODE: $00000136 VOL: 0
+; 0000 00DC                         lcd_puts("   1  2  3  4   ");
+;PCODE: $00000137 VOL: 0
+;PCODE: $00000138 VOL: 0
+;PCODE: $00000139 VOL: 0
+; 0000 00DD 
+; 0000 00DE                         while(keypad_number != 13)
+;PCODE: $0000013A VOL: 0
+;PCODE: $0000013B VOL: 0
+;PCODE: $0000013C VOL: 0
+;PCODE: $0000013D VOL: 0
+; 0000 00DF                         {
+; 0000 00E0 
+; 0000 00E1                             unsigned long result = atol(RX_data_array);
+; 0000 00E2 
+; 0000 00E3                             inactivity_counter = 0;
+;PCODE: $0000013E VOL: 0
+;	input_voltage -> Y+28
+;	temp -> Y+24
+;	lcd_array -> Y+4
+;	result -> Y+0
+;PCODE: $0000013F VOL: 0
+;PCODE: $00000140 VOL: 0
+;PCODE: $00000141 VOL: 0
+;PCODE: $00000142 VOL: 0
+; 0000 00E4                             keypad_number = keypad_init();
+;PCODE: $00000143 VOL: 0
+;PCODE: $00000144 VOL: 0
+; 0000 00E5 
+; 0000 00E6 
+; 0000 00E7 
+; 0000 00E8                             if(RX_flag == true)
+;PCODE: $00000145 VOL: 0
+;PCODE: $00000146 VOL: 0
+;PCODE: $00000147 VOL: 0
+; 0000 00E9                             {
+; 0000 00EA                                 RX_flag = false;
+;PCODE: $00000148 VOL: 0
+;PCODE: $00000149 VOL: 0
+; 0000 00EB 
+; 0000 00EC                                 if(result == 1)
+;PCODE: $0000014A VOL: 0
+;PCODE: $0000014B VOL: 0
+;PCODE: $0000014C VOL: 0
+; 0000 00ED                                 {
+; 0000 00EE                                     //Buzzer On
+; 0000 00EF                                     PORTA.7 = 1;
+;PCODE: $0000014D VOL: 0
+;PCODE: $0000014E VOL: 0
+; 0000 00F0                                     lcd_clear();
+;PCODE: $0000014F VOL: 0
+; 0000 00F1                                     lcd_gotoxy(0,0);
+;PCODE: $00000150 VOL: 0
+;PCODE: $00000151 VOL: 0
+;PCODE: $00000152 VOL: 0
+;PCODE: $00000153 VOL: 0
+; 0000 00F2                                     lcd_puts("  Buzzer is On  ");
+;PCODE: $00000154 VOL: 0
+;PCODE: $00000155 VOL: 0
+;PCODE: $00000156 VOL: 0
+; 0000 00F3                                     delay_ms(500);
+;PCODE: $00000157 VOL: 0
+;PCODE: $00000158 VOL: 0
+; 0000 00F4                                     lcd_gotoxy(0,0);
+;PCODE: $00000159 VOL: 0
+;PCODE: $0000015A VOL: 0
+;PCODE: $0000015B VOL: 0
+;PCODE: $0000015C VOL: 0
+; 0000 00F5                                     lcd_puts("     Input:     ");
+;PCODE: $0000015D VOL: 0
+;PCODE: $0000015E VOL: 0
+;PCODE: $0000015F VOL: 0
+; 0000 00F6                                     lcd_gotoxy(0,1);
+;PCODE: $00000160 VOL: 0
+;PCODE: $00000161 VOL: 0
+;PCODE: $00000162 VOL: 0
+;PCODE: $00000163 VOL: 0
+; 0000 00F7                                     lcd_puts("   1  2  3  4   ");
+;PCODE: $00000164 VOL: 0
+;PCODE: $00000165 VOL: 0
+;PCODE: $00000166 VOL: 0
+; 0000 00F8                                 }
+; 0000 00F9                                 else if(result == 2)
+;PCODE: $00000167 VOL: 0
+;PCODE: $00000168 VOL: 0
+;PCODE: $00000169 VOL: 0
+;PCODE: $0000016A VOL: 0
+;PCODE: $0000016B VOL: 0
+; 0000 00FA                                 {
+; 0000 00FB                                     //Buzzer Off
+; 0000 00FC                                     PORTA.7 = 0;
+;PCODE: $0000016C VOL: 0
+;PCODE: $0000016D VOL: 0
+; 0000 00FD                                     lcd_clear();
+;PCODE: $0000016E VOL: 0
+; 0000 00FE                                     lcd_gotoxy(0,0);
+;PCODE: $0000016F VOL: 0
+;PCODE: $00000170 VOL: 0
+;PCODE: $00000171 VOL: 0
+;PCODE: $00000172 VOL: 0
+; 0000 00FF                                     lcd_puts("  Buzzer is Off  ");
+;PCODE: $00000173 VOL: 0
+;PCODE: $00000174 VOL: 0
+;PCODE: $00000175 VOL: 0
+; 0000 0100                                     delay_ms(500);
+;PCODE: $00000176 VOL: 0
+;PCODE: $00000177 VOL: 0
+; 0000 0101                                     lcd_gotoxy(0,0);
+;PCODE: $00000178 VOL: 0
+;PCODE: $00000179 VOL: 0
+;PCODE: $0000017A VOL: 0
+;PCODE: $0000017B VOL: 0
+; 0000 0102                                     lcd_puts("     Input:     ");
+;PCODE: $0000017C VOL: 0
+;PCODE: $0000017D VOL: 0
+;PCODE: $0000017E VOL: 0
+; 0000 0103                                     lcd_gotoxy(0,1);
+;PCODE: $0000017F VOL: 0
+;PCODE: $00000180 VOL: 0
+;PCODE: $00000181 VOL: 0
+;PCODE: $00000182 VOL: 0
+; 0000 0104                                     lcd_puts("   1  2  3  4   ");
+;PCODE: $00000183 VOL: 0
+;PCODE: $00000184 VOL: 0
+;PCODE: $00000185 VOL: 0
+; 0000 0105                                 }
+; 0000 0106                                 else if(result == 3)
+;PCODE: $00000186 VOL: 0
+;PCODE: $00000187 VOL: 0
+;PCODE: $00000188 VOL: 0
+;PCODE: $00000189 VOL: 0
+;PCODE: $0000018A VOL: 0
+; 0000 0107                                 {
+; 0000 0108                                     //LCD Backlight Off
+; 0000 0109                                     //lcd_clear();
+; 0000 010A                                     PORTA.1 = 0;
+;PCODE: $0000018B VOL: 0
+;PCODE: $0000018C VOL: 0
+; 0000 010B                                 }
+; 0000 010C                                 else if(result == 4)
+;PCODE: $0000018D VOL: 0
+;PCODE: $0000018E VOL: 0
+;PCODE: $0000018F VOL: 0
+;PCODE: $00000190 VOL: 0
+;PCODE: $00000191 VOL: 0
+; 0000 010D                                 {
+; 0000 010E                                     //LCD Backlight On
+; 0000 010F                                     lcd_gotoxy(0,0);
+;PCODE: $00000192 VOL: 0
+;PCODE: $00000193 VOL: 0
+;PCODE: $00000194 VOL: 0
+;PCODE: $00000195 VOL: 0
+; 0000 0110                                     lcd_puts("     Input:     ");
+;PCODE: $00000196 VOL: 0
+;PCODE: $00000197 VOL: 0
+;PCODE: $00000198 VOL: 0
+; 0000 0111                                     lcd_gotoxy(0,1);
+;PCODE: $00000199 VOL: 0
+;PCODE: $0000019A VOL: 0
+;PCODE: $0000019B VOL: 0
+;PCODE: $0000019C VOL: 0
+; 0000 0112                                     lcd_puts("   1  2  3  4   ");
+;PCODE: $0000019D VOL: 0
+;PCODE: $0000019E VOL: 0
+;PCODE: $0000019F VOL: 0
+; 0000 0113                                     PORTA.1 = 1;
+;PCODE: $000001A0 VOL: 0
+;PCODE: $000001A1 VOL: 0
+; 0000 0114                                 }
+; 0000 0115                                 else
+;PCODE: $000001A2 VOL: 0
+;PCODE: $000001A3 VOL: 0
+; 0000 0116                                 {
+; 0000 0117                                     //Error
+; 0000 0118                                     lcd_clear();
+;PCODE: $000001A4 VOL: 0
+; 0000 0119                                     lcd_gotoxy(0,0);
+;PCODE: $000001A5 VOL: 0
+;PCODE: $000001A6 VOL: 0
+;PCODE: $000001A7 VOL: 0
+;PCODE: $000001A8 VOL: 0
+; 0000 011A                                     lcd_puts("     Error     ");
+;PCODE: $000001A9 VOL: 0
+;PCODE: $000001AA VOL: 0
+;PCODE: $000001AB VOL: 0
+; 0000 011B                                     lcd_gotoxy(0,1);
+;PCODE: $000001AC VOL: 0
+;PCODE: $000001AD VOL: 0
+;PCODE: $000001AE VOL: 0
+;PCODE: $000001AF VOL: 0
+; 0000 011C                                     lcd_puts("  Invalid Input ");
+;PCODE: $000001B0 VOL: 0
+;PCODE: $000001B1 VOL: 0
+;PCODE: $000001B2 VOL: 0
+; 0000 011D                                     delay_ms(500);
+;PCODE: $000001B3 VOL: 0
+;PCODE: $000001B4 VOL: 0
+; 0000 011E                                     lcd_gotoxy(0,0);
+;PCODE: $000001B5 VOL: 0
+;PCODE: $000001B6 VOL: 0
+;PCODE: $000001B7 VOL: 0
+;PCODE: $000001B8 VOL: 0
+; 0000 011F                                     lcd_puts("     Input:     ");
+;PCODE: $000001B9 VOL: 0
+;PCODE: $000001BA VOL: 0
+;PCODE: $000001BB VOL: 0
+; 0000 0120                                     lcd_gotoxy(0,1);
+;PCODE: $000001BC VOL: 0
+;PCODE: $000001BD VOL: 0
+;PCODE: $000001BE VOL: 0
+;PCODE: $000001BF VOL: 0
+; 0000 0121                                     lcd_puts("   1  2  3  4   ");
+;PCODE: $000001C0 VOL: 0
+;PCODE: $000001C1 VOL: 0
+;PCODE: $000001C2 VOL: 0
+; 0000 0122 
+; 0000 0123                                     result = 0;
+;PCODE: $000001C3 VOL: 0
+;PCODE: $000001C4 VOL: 0
+; 0000 0124                                 }
+;PCODE: $000001C5 VOL: 0
+;PCODE: $000001C6 VOL: 0
+;PCODE: $000001C7 VOL: 0
+;PCODE: $000001C8 VOL: 0
+; 0000 0125 
+; 0000 0126                             }
+; 0000 0127                         }
+;PCODE: $000001C9 VOL: 0
+;PCODE: $000001CA VOL: 0
+;PCODE: $000001CB VOL: 0
+;PCODE: $000001CC VOL: 0
+; 0000 0128                     break;
+;PCODE: $000001CD VOL: 0
+; 0000 0129 
+; 0000 012A                     case 10:
+;PCODE: $000001CE VOL: 0
+;PCODE: $000001CF VOL: 0
+;PCODE: $000001D0 VOL: 0
+; 0000 012B                     keypad_number = 13;
+;PCODE: $000001D1 VOL: 0
+;PCODE: $000001D2 VOL: 0
+; 0000 012C 
+; 0000 012D 
+; 0000 012E                     case 13:
+;PCODE: $000001D3 VOL: 0
+;PCODE: $000001D4 VOL: 0
+;PCODE: $000001D5 VOL: 0
+;PCODE: $000001D6 VOL: 0
+;PCODE: $000001D7 VOL: 0
+; 0000 012F                         lcd_gotoxy(0,0);
+;PCODE: $000001D8 VOL: 0
+;PCODE: $000001D9 VOL: 0
+;PCODE: $000001DA VOL: 0
+;PCODE: $000001DB VOL: 0
+; 0000 0130                         lcd_puts("      MENU      ");
+;PCODE: $000001DC VOL: 0
+;PCODE: $000001DD VOL: 0
+;PCODE: $000001DE VOL: 0
+; 0000 0131                         lcd_gotoxy(0,1);
+;PCODE: $000001DF VOL: 0
+;PCODE: $000001E0 VOL: 0
+;PCODE: $000001E1 VOL: 0
+;PCODE: $000001E2 VOL: 0
+; 0000 0132                         lcd_puts(" 1)  2)   3)  4)");
+;PCODE: $000001E3 VOL: 0
+;PCODE: $000001E4 VOL: 0
+;PCODE: $000001E5 VOL: 0
+; 0000 0133 
+; 0000 0134                         //keypad_number = keypad_init();
+; 0000 0135 
+; 0000 0136                     break;
+;PCODE: $000001E6 VOL: 0
+; 0000 0137 
+; 0000 0138                     case 0:
+;PCODE: $000001E7 VOL: 0
+;PCODE: $000001E8 VOL: 0
+;PCODE: $000001E9 VOL: 0
+; 0000 0139                         lcd_gotoxy(6,0);
+;PCODE: $000001EA VOL: 0
+;PCODE: $000001EB VOL: 0
+;PCODE: $000001EC VOL: 0
+;PCODE: $000001ED VOL: 0
+; 0000 013A                         lcd_puts("MENU");
+;PCODE: $000001EE VOL: 0
+;PCODE: $000001EF VOL: 0
+;PCODE: $000001F0 VOL: 0
+; 0000 013B                         lcd_gotoxy(0,1);
+;PCODE: $000001F1 VOL: 0
+;PCODE: $000001F2 VOL: 0
+;PCODE: $000001F3 VOL: 0
+;PCODE: $000001F4 VOL: 0
+; 0000 013C                         lcd_puts(" 1)  2)   3)  4)");
+;PCODE: $000001F5 VOL: 0
+;PCODE: $000001F6 VOL: 0
+;PCODE: $000001F7 VOL: 0
+; 0000 013D                     break;
+;PCODE: $000001F8 VOL: 0
+; 0000 013E 
+; 0000 013F                     default:
+;PCODE: $000001F9 VOL: 0
+; 0000 0140                     break;
+;PCODE: $000001FA VOL: 0
+; 0000 0141 
+; 0000 0142                 }
+;PCODE: $000001FB VOL: 0
+; 0000 0143 
+; 0000 0144 
+; 0000 0145                 if(PINA.3 == 0 && PINA.4 == 0)
+;PCODE: $000001FC VOL: 0
+;PCODE: $000001FD VOL: 0
+;PCODE: $000001FE VOL: 0
+;PCODE: $000001FF VOL: 0
+;PCODE: $00000200 VOL: 0
+;PCODE: $00000201 VOL: 0
+;PCODE: $00000202 VOL: 0
+;PCODE: $00000203 VOL: 0
+;PCODE: $00000204 VOL: 0
+;PCODE: $00000205 VOL: 0
+; 0000 0146                 {
+; 0000 0147                     reset_counter = 5;
+;PCODE: $00000206 VOL: 0
+;PCODE: $00000207 VOL: 0
+; 0000 0148                     lcd_clear();
+;PCODE: $00000208 VOL: 0
+; 0000 0149                     while(reset_counter >= 0)
+;PCODE: $00000209 VOL: 0
+;PCODE: $0000020A VOL: 0
+;PCODE: $0000020B VOL: 0
+;PCODE: $0000020C VOL: 0
+; 0000 014A                     {
+; 0000 014B                         if(reset_counter >= 10)
+;PCODE: $0000020D VOL: 0
+;PCODE: $0000020E VOL: 0
+;PCODE: $0000020F VOL: 0
+; 0000 014C                         {
+; 0000 014D                             sprintf(lcd_array, "00:%2d" , reset_counter);
+;PCODE: $00000210 VOL: 0
+;PCODE: $00000211 VOL: 0
+;PCODE: $00000212 VOL: 0
+;PCODE: $00000213 VOL: 0
+;PCODE: $00000214 VOL: 0
+;PCODE: $00000215 VOL: 0
+;PCODE: $00000216 VOL: 0
+;PCODE: $00000217 VOL: 0
+;PCODE: $00000218 VOL: 0
+;PCODE: $00000219 VOL: 0
+;PCODE: $0000021A VOL: 0
+;PCODE: $0000021B VOL: 0
+; 0000 014E                             lcd_gotoxy(5,0);
+;PCODE: $0000021C VOL: 0
+;PCODE: $0000021D VOL: 0
+;PCODE: $0000021E VOL: 0
+;PCODE: $0000021F VOL: 0
+; 0000 014F                             lcd_puts(lcd_array);
+;PCODE: $00000220 VOL: 0
+;PCODE: $00000221 VOL: 0
+; 0000 0150                         }
+; 0000 0151                         else if(reset_counter < 10)
+;PCODE: $00000222 VOL: 0
+;PCODE: $00000223 VOL: 0
+;PCODE: $00000224 VOL: 0
+;PCODE: $00000225 VOL: 0
+;PCODE: $00000226 VOL: 0
+; 0000 0152                         {
+; 0000 0153                             sprintf(lcd_array, "00:0%d" , reset_counter);
+;PCODE: $00000227 VOL: 0
+;PCODE: $00000228 VOL: 0
+;PCODE: $00000229 VOL: 0
+;PCODE: $0000022A VOL: 0
+;PCODE: $0000022B VOL: 0
+;PCODE: $0000022C VOL: 0
+;PCODE: $0000022D VOL: 0
+;PCODE: $0000022E VOL: 0
+;PCODE: $0000022F VOL: 0
+;PCODE: $00000230 VOL: 0
+;PCODE: $00000231 VOL: 0
+;PCODE: $00000232 VOL: 0
+; 0000 0154                             lcd_gotoxy(5,0);
+;PCODE: $00000233 VOL: 0
+;PCODE: $00000234 VOL: 0
+;PCODE: $00000235 VOL: 0
+;PCODE: $00000236 VOL: 0
+; 0000 0155                             lcd_puts(lcd_array);
+;PCODE: $00000237 VOL: 0
+;PCODE: $00000238 VOL: 0
+; 0000 0156                         }
+; 0000 0157 
+; 0000 0158                         if(reset_counter == 0)
+;PCODE: $00000239 VOL: 0
+;PCODE: $0000023A VOL: 0
+;PCODE: $0000023B VOL: 0
+;PCODE: $0000023C VOL: 0
+; 0000 0159                         {
+; 0000 015A                             sprintf(lcd_array, "00:0%d" , reset_counter);
+;PCODE: $0000023D VOL: 0
+;PCODE: $0000023E VOL: 0
+;PCODE: $0000023F VOL: 0
+;PCODE: $00000240 VOL: 0
+;PCODE: $00000241 VOL: 0
+;PCODE: $00000242 VOL: 0
+;PCODE: $00000243 VOL: 0
+;PCODE: $00000244 VOL: 0
+;PCODE: $00000245 VOL: 0
+;PCODE: $00000246 VOL: 0
+;PCODE: $00000247 VOL: 0
+;PCODE: $00000248 VOL: 0
+; 0000 015B                             lcd_gotoxy(5,0);
+;PCODE: $00000249 VOL: 0
+;PCODE: $0000024A VOL: 0
+;PCODE: $0000024B VOL: 0
+;PCODE: $0000024C VOL: 0
+; 0000 015C                             lcd_puts(lcd_array);
+;PCODE: $0000024D VOL: 0
+;PCODE: $0000024E VOL: 0
+; 0000 015D                             lcd_gotoxy(5,1);
+;PCODE: $0000024F VOL: 0
+;PCODE: $00000250 VOL: 0
+;PCODE: $00000251 VOL: 0
+;PCODE: $00000252 VOL: 0
+; 0000 015E                             lcd_puts("Restart");
+;PCODE: $00000253 VOL: 0
+;PCODE: $00000254 VOL: 0
+;PCODE: $00000255 VOL: 0
+; 0000 015F                             PORTA.7 = 1;
+;PCODE: $00000256 VOL: 0
+;PCODE: $00000257 VOL: 0
+; 0000 0160                             delay_ms(1500);
+;PCODE: $00000258 VOL: 0
+;PCODE: $00000259 VOL: 0
+; 0000 0161                             PORTA.7 = 0;
+;PCODE: $0000025A VOL: 0
+;PCODE: $0000025B VOL: 0
+; 0000 0162                             //#asm("jmp 0x0000")
+; 0000 0163 
+; 0000 0164                             DDRA.0 = 1;
+;PCODE: $0000025C VOL: 0
+;PCODE: $0000025D VOL: 0
+; 0000 0165                             PORTA.0 = 0;
+;PCODE: $0000025E VOL: 0
+;PCODE: $0000025F VOL: 0
+; 0000 0166                         }
+; 0000 0167                     }
+;PCODE: $00000260 VOL: 0
+;PCODE: $00000261 VOL: 0
+;PCODE: $00000262 VOL: 0
+; 0000 0168 
+; 0000 0169                 }
+; 0000 016A 
+; 0000 016B 
+; 0000 016C                 if(inactivity_counter >= 10)
+;PCODE: $00000263 VOL: 0
+;PCODE: $00000264 VOL: 0
+;PCODE: $00000265 VOL: 0
+;PCODE: $00000266 VOL: 0
+; 0000 016D                 {
+; 0000 016E                     keeplooping = false;
+;PCODE: $00000267 VOL: 0
+; 0000 016F                     break;
+;PCODE: $00000268 VOL: 0
+; 0000 0170                 }
+; 0000 0171             }
+;PCODE: $00000269 VOL: 0
+;PCODE: $0000026A VOL: 0
+;PCODE: $0000026B VOL: 0
+; 0000 0172 
+; 0000 0173             //original while codes
+; 0000 0174 
+; 0000 0175             keypad_number = keypad_init();
+;PCODE: $0000026C VOL: 0
+;PCODE: $0000026D VOL: 0
+; 0000 0176 
+; 0000 0177             //----------------------------Sleep Mode----------------------------------
+; 0000 0178 
+; 0000 0179             if ((ss % 2) == 0)
+;PCODE: $0000026E VOL: 0
+;PCODE: $0000026F VOL: 0
+;PCODE: $00000270 VOL: 0
+;PCODE: $00000271 VOL: 0
+;PCODE: $00000272 VOL: 0
+;PCODE: $00000273 VOL: 0
+; 0000 017A             {
+; 0000 017B             sprintf(lcd_array, "Time= %02d:%02d" , hh, mm);
+;PCODE: $00000274 VOL: 0
+;PCODE: $00000275 VOL: 0
+;PCODE: $00000276 VOL: 0
+;PCODE: $00000277 VOL: 0
+;PCODE: $00000278 VOL: 0
+;PCODE: $00000279 VOL: 0
+;PCODE: $0000027A VOL: 0
+;PCODE: $0000027B VOL: 0
+;PCODE: $0000027C VOL: 0
+;PCODE: $0000027D VOL: 0
+;PCODE: $0000027E VOL: 0
+;PCODE: $0000027F VOL: 0
+;PCODE: $00000280 VOL: 0
+;PCODE: $00000281 VOL: 0
+;PCODE: $00000282 VOL: 0
+; 0000 017C             lcd_gotoxy(2,0);
+;PCODE: $00000283 VOL: 0
+;PCODE: $00000284 VOL: 0
+;PCODE: $00000285 VOL: 0
+;PCODE: $00000286 VOL: 0
+; 0000 017D             lcd_puts(lcd_array);
+;PCODE: $00000287 VOL: 0
+;PCODE: $00000288 VOL: 0
+; 0000 017E             }
+; 0000 017F             else
+;PCODE: $00000289 VOL: 0
+;PCODE: $0000028A VOL: 0
+; 0000 0180             {
+; 0000 0181             sprintf(lcd_array , "Time= %02d:%02d" , hh, mm);
+;PCODE: $0000028B VOL: 0
+;PCODE: $0000028C VOL: 0
+;PCODE: $0000028D VOL: 0
+;PCODE: $0000028E VOL: 0
+;PCODE: $0000028F VOL: 0
+;PCODE: $00000290 VOL: 0
+;PCODE: $00000291 VOL: 0
+;PCODE: $00000292 VOL: 0
+;PCODE: $00000293 VOL: 0
+;PCODE: $00000294 VOL: 0
+;PCODE: $00000295 VOL: 0
+;PCODE: $00000296 VOL: 0
+;PCODE: $00000297 VOL: 0
+;PCODE: $00000298 VOL: 0
+;PCODE: $00000299 VOL: 0
+; 0000 0182             lcd_gotoxy(2,0);
+;PCODE: $0000029A VOL: 0
+;PCODE: $0000029B VOL: 0
+;PCODE: $0000029C VOL: 0
+;PCODE: $0000029D VOL: 0
+; 0000 0183             lcd_puts(lcd_array);
+;PCODE: $0000029E VOL: 0
+;PCODE: $0000029F VOL: 0
+; 0000 0184             }
+;PCODE: $000002A0 VOL: 0
+; 0000 0185 
+; 0000 0186             for(x ; x <= 7 ; x++)
+;PCODE: $000002A1 VOL: 0
+;PCODE: $000002A2 VOL: 0
+;PCODE: $000002A3 VOL: 0
+;PCODE: $000002A4 VOL: 0
+;PCODE: $000002A5 VOL: 0
+;PCODE: $000002A6 VOL: 0
+;PCODE: $000002A7 VOL: 0
+;PCODE: $000002A8 VOL: 0
+;PCODE: $000002A9 VOL: 0
+; 0000 0187             {
+; 0000 0188             keypad_number = keypad_init();
+;PCODE: $000002AA VOL: 0
+;PCODE: $000002AB VOL: 0
+; 0000 0189             lcd_gotoxy(x,1);
+;PCODE: $000002AC VOL: 0
+;PCODE: $000002AD VOL: 0
+;PCODE: $000002AE VOL: 0
+; 0000 018A             lcd_puts(" Muhammad       ");
+;PCODE: $000002AF VOL: 0
+;PCODE: $000002B0 VOL: 0
+;PCODE: $000002B1 VOL: 0
+; 0000 018B             delay_ms(100);
+;PCODE: $000002B2 VOL: 0
+;PCODE: $000002B3 VOL: 0
+;PCODE: $000002B4 VOL: 0
+; 0000 018C             }
+;PCODE: $000002B5 VOL: 0
+;PCODE: $000002B6 VOL: 0
+;PCODE: $000002B7 VOL: 0
+;PCODE: $000002B8 VOL: 0
+;PCODE: $000002B9 VOL: 0
+;PCODE: $000002BA VOL: 0
+; 0000 018D 
+; 0000 018E             for(x ; x >= 0 ; x--)
+;PCODE: $000002BB VOL: 0
+;PCODE: $000002BC VOL: 0
+;PCODE: $000002BD VOL: 0
+;PCODE: $000002BE VOL: 0
+;PCODE: $000002BF VOL: 0
+;PCODE: $000002C0 VOL: 0
+;PCODE: $000002C1 VOL: 0
+;PCODE: $000002C2 VOL: 0
+; 0000 018F             {
+; 0000 0190             keypad_number = keypad_init();
+;PCODE: $000002C3 VOL: 0
+;PCODE: $000002C4 VOL: 0
+; 0000 0191             lcd_gotoxy(x,1);
+;PCODE: $000002C5 VOL: 0
+;PCODE: $000002C6 VOL: 0
+;PCODE: $000002C7 VOL: 0
+; 0000 0192             lcd_puts("Muhammad    ");
+;PCODE: $000002C8 VOL: 0
+;PCODE: $000002C9 VOL: 0
+;PCODE: $000002CA VOL: 0
+; 0000 0193             delay_ms(100);
+;PCODE: $000002CB VOL: 0
+;PCODE: $000002CC VOL: 0
+;PCODE: $000002CD VOL: 0
+; 0000 0194             }
+;PCODE: $000002CE VOL: 0
+;PCODE: $000002CF VOL: 0
+;PCODE: $000002D0 VOL: 0
+;PCODE: $000002D1 VOL: 0
+;PCODE: $000002D2 VOL: 0
+;PCODE: $000002D3 VOL: 0
+; 0000 0195             //-----------------------------------------------------------------
+; 0000 0196             keypad_number = keypad_init();
+;PCODE: $000002D4 VOL: 0
+;PCODE: $000002D5 VOL: 0
+; 0000 0197 
+; 0000 0198             if(keypad_number == 10)
+;PCODE: $000002D6 VOL: 0
+;PCODE: $000002D7 VOL: 0
+;PCODE: $000002D8 VOL: 0
+; 0000 0199             {
+; 0000 019A                 inactivity_counter = 0;
+;PCODE: $000002D9 VOL: 0
+; 0000 019B                 keeplooping = true;
+;PCODE: $000002DA VOL: 0
+;PCODE: $000002DB VOL: 0
+; 0000 019C                 keypad_number = 13;
+;PCODE: $000002DC VOL: 0
+;PCODE: $000002DD VOL: 0
+; 0000 019D             }
+; 0000 019E 
+; 0000 019F 
+; 0000 01A0     }
+;PCODE: $000002DE VOL: 0
+;PCODE: $000002DF VOL: 0
+;PCODE: $000002E0 VOL: 0
+; 0000 01A1 }
+;PCODE: $000002E1 VOL: 0
+;PCODE: $000002E2 VOL: 0
+;PCODE: $000002E3 VOL: 0
+;PCODE: $000002E4 VOL: 0
+
+	.DSEG
+_0x12:
+	.BYTE 0x1A6
+;
+;//--------------------------------------Keypad Initiation-------------------------------------------------
+;unsigned char keypad_init(void)
+; 0000 01A5 {
+
+	.CSEG
+;PCODE: $000002E5 VOL: 0
+;PCODE: $000002E6 VOL: 0
+; 0000 01A6 
+; 0000 01A7     R1 = 0; R2 = 1; R3 = 1; R4 = 1;
+;PCODE: $000002E7 VOL: 0
+;PCODE: $000002E8 VOL: 0
+;PCODE: $000002E9 VOL: 0
+;PCODE: $000002EA VOL: 0
+;PCODE: $000002EB VOL: 0
+;PCODE: $000002EC VOL: 0
+;PCODE: $000002ED VOL: 0
+;PCODE: $000002EE VOL: 0
+; 0000 01A8     delay_ms(1);
+;PCODE: $000002EF VOL: 0
+;PCODE: $000002F0 VOL: 0
+;PCODE: $000002F1 VOL: 0
+; 0000 01A9     if(C1 == 0){while(C1 == 0){/*do nothing*/}number = 7;}
+;PCODE: $000002F2 VOL: 0
+;PCODE: $000002F3 VOL: 0
+;PCODE: $000002F4 VOL: 0
+;PCODE: $000002F5 VOL: 0
+;PCODE: $000002F6 VOL: 0
+;PCODE: $000002F7 VOL: 0
+;PCODE: $000002F8 VOL: 0
+;PCODE: $000002F9 VOL: 0
+;PCODE: $000002FA VOL: 0
+;PCODE: $000002FB VOL: 0
+;PCODE: $000002FC VOL: 0
+; 0000 01AA     if(C2 == 0){while(C2 == 0){/*do nothing*/}number = 8;}
+;PCODE: $000002FD VOL: 0
+;PCODE: $000002FE VOL: 0
+;PCODE: $000002FF VOL: 0
+;PCODE: $00000300 VOL: 0
+;PCODE: $00000301 VOL: 0
+;PCODE: $00000302 VOL: 0
+;PCODE: $00000303 VOL: 0
+;PCODE: $00000304 VOL: 0
+;PCODE: $00000305 VOL: 0
+;PCODE: $00000306 VOL: 0
+;PCODE: $00000307 VOL: 0
+;PCODE: $00000308 VOL: 0
+; 0000 01AB     if(C3 == 0){while(C3 == 0){/*do nothing*/}number = 9;}
+;PCODE: $00000309 VOL: 0
+;PCODE: $0000030A VOL: 0
+;PCODE: $0000030B VOL: 0
+;PCODE: $0000030C VOL: 0
+;PCODE: $0000030D VOL: 0
+;PCODE: $0000030E VOL: 0
+;PCODE: $0000030F VOL: 0
+;PCODE: $00000310 VOL: 0
+;PCODE: $00000311 VOL: 0
+;PCODE: $00000312 VOL: 0
+;PCODE: $00000313 VOL: 0
+;PCODE: $00000314 VOL: 0
+; 0000 01AC     if(C4 == 0){while(C4 == 0){/*do nothing*/}number = 10;}         //10 is set button
+;PCODE: $00000315 VOL: 0
+;PCODE: $00000316 VOL: 0
+;PCODE: $00000317 VOL: 0
+;PCODE: $00000318 VOL: 0
+;PCODE: $00000319 VOL: 0
+;PCODE: $0000031A VOL: 0
+;PCODE: $0000031B VOL: 0
+;PCODE: $0000031C VOL: 0
+;PCODE: $0000031D VOL: 0
+;PCODE: $0000031E VOL: 0
+;PCODE: $0000031F VOL: 0
+;PCODE: $00000320 VOL: 0
+; 0000 01AD 
+; 0000 01AE 
+; 0000 01AF 
+; 0000 01B0     R1 = 1; R2 = 0; R3 = 1; R4 = 1;
+;PCODE: $00000321 VOL: 0
+;PCODE: $00000322 VOL: 0
+;PCODE: $00000323 VOL: 0
+;PCODE: $00000324 VOL: 0
+;PCODE: $00000325 VOL: 0
+;PCODE: $00000326 VOL: 0
+;PCODE: $00000327 VOL: 0
+;PCODE: $00000328 VOL: 0
+;PCODE: $00000329 VOL: 0
+; 0000 01B1     delay_ms(1);
+;PCODE: $0000032A VOL: 0
+;PCODE: $0000032B VOL: 0
+;PCODE: $0000032C VOL: 0
+; 0000 01B2     if(C1 == 0){while(C1 == 0){/*do nothing*/}number = 4;}
+;PCODE: $0000032D VOL: 0
+;PCODE: $0000032E VOL: 0
+;PCODE: $0000032F VOL: 0
+;PCODE: $00000330 VOL: 0
+;PCODE: $00000331 VOL: 0
+;PCODE: $00000332 VOL: 0
+;PCODE: $00000333 VOL: 0
+;PCODE: $00000334 VOL: 0
+;PCODE: $00000335 VOL: 0
+;PCODE: $00000336 VOL: 0
+;PCODE: $00000337 VOL: 0
+; 0000 01B3     if(C2 == 0){while(C2 == 0){/*do nothing*/}number = 5;}
+;PCODE: $00000338 VOL: 0
+;PCODE: $00000339 VOL: 0
+;PCODE: $0000033A VOL: 0
+;PCODE: $0000033B VOL: 0
+;PCODE: $0000033C VOL: 0
+;PCODE: $0000033D VOL: 0
+;PCODE: $0000033E VOL: 0
+;PCODE: $0000033F VOL: 0
+;PCODE: $00000340 VOL: 0
+;PCODE: $00000341 VOL: 0
+;PCODE: $00000342 VOL: 0
+;PCODE: $00000343 VOL: 0
+; 0000 01B4     if(C3 == 0){while(C3 == 0){/*do nothing*/}number = 6;}
+;PCODE: $00000344 VOL: 0
+;PCODE: $00000345 VOL: 0
+;PCODE: $00000346 VOL: 0
+;PCODE: $00000347 VOL: 0
+;PCODE: $00000348 VOL: 0
+;PCODE: $00000349 VOL: 0
+;PCODE: $0000034A VOL: 0
+;PCODE: $0000034B VOL: 0
+;PCODE: $0000034C VOL: 0
+;PCODE: $0000034D VOL: 0
+;PCODE: $0000034E VOL: 0
+;PCODE: $0000034F VOL: 0
+; 0000 01B5     if(C4 == 0){while(C4 == 0){/*do nothing*/}number = 11;}         // 11 is ENT button
+;PCODE: $00000350 VOL: 0
+;PCODE: $00000351 VOL: 0
+;PCODE: $00000352 VOL: 0
+;PCODE: $00000353 VOL: 0
+;PCODE: $00000354 VOL: 0
+;PCODE: $00000355 VOL: 0
+;PCODE: $00000356 VOL: 0
+;PCODE: $00000357 VOL: 0
+;PCODE: $00000358 VOL: 0
+;PCODE: $00000359 VOL: 0
+;PCODE: $0000035A VOL: 0
+;PCODE: $0000035B VOL: 0
+; 0000 01B6 
+; 0000 01B7 
+; 0000 01B8     R1 = 1; R2 = 1; R3 = 0; R4 = 1;
+;PCODE: $0000035C VOL: 0
+;PCODE: $0000035D VOL: 0
+;PCODE: $0000035E VOL: 0
+;PCODE: $0000035F VOL: 0
+;PCODE: $00000360 VOL: 0
+;PCODE: $00000361 VOL: 0
+;PCODE: $00000362 VOL: 0
+;PCODE: $00000363 VOL: 0
+;PCODE: $00000364 VOL: 0
+; 0000 01B9     delay_ms(1);
+;PCODE: $00000365 VOL: 0
+;PCODE: $00000366 VOL: 0
+;PCODE: $00000367 VOL: 0
+; 0000 01BA     if(C1 == 0){while(C1 == 0){/*do nothing*/}number = 1;}
+;PCODE: $00000368 VOL: 0
+;PCODE: $00000369 VOL: 0
+;PCODE: $0000036A VOL: 0
+;PCODE: $0000036B VOL: 0
+;PCODE: $0000036C VOL: 0
+;PCODE: $0000036D VOL: 0
+;PCODE: $0000036E VOL: 0
+;PCODE: $0000036F VOL: 0
+;PCODE: $00000370 VOL: 0
+;PCODE: $00000371 VOL: 0
+;PCODE: $00000372 VOL: 0
+; 0000 01BB     if(C2 == 0){while(C2 == 0){/*do nothing*/}number = 2;}
+;PCODE: $00000373 VOL: 0
+;PCODE: $00000374 VOL: 0
+;PCODE: $00000375 VOL: 0
+;PCODE: $00000376 VOL: 0
+;PCODE: $00000377 VOL: 0
+;PCODE: $00000378 VOL: 0
+;PCODE: $00000379 VOL: 0
+;PCODE: $0000037A VOL: 0
+;PCODE: $0000037B VOL: 0
+;PCODE: $0000037C VOL: 0
+;PCODE: $0000037D VOL: 0
+;PCODE: $0000037E VOL: 0
+; 0000 01BC     if(C3 == 0){while(C3 == 0){/*do nothing*/}number = 3;}
+;PCODE: $0000037F VOL: 0
+;PCODE: $00000380 VOL: 0
+;PCODE: $00000381 VOL: 0
+;PCODE: $00000382 VOL: 0
+;PCODE: $00000383 VOL: 0
+;PCODE: $00000384 VOL: 0
+;PCODE: $00000385 VOL: 0
+;PCODE: $00000386 VOL: 0
+;PCODE: $00000387 VOL: 0
+;PCODE: $00000388 VOL: 0
+;PCODE: $00000389 VOL: 0
+;PCODE: $0000038A VOL: 0
+; 0000 01BD     if(C4 == 0){while(C4 == 0){/*do nothing*/}number = 12;}         //12 is DOWN button
+;PCODE: $0000038B VOL: 0
+;PCODE: $0000038C VOL: 0
+;PCODE: $0000038D VOL: 0
+;PCODE: $0000038E VOL: 0
+;PCODE: $0000038F VOL: 0
+;PCODE: $00000390 VOL: 0
+;PCODE: $00000391 VOL: 0
+;PCODE: $00000392 VOL: 0
+;PCODE: $00000393 VOL: 0
+;PCODE: $00000394 VOL: 0
+;PCODE: $00000395 VOL: 0
+;PCODE: $00000396 VOL: 0
+; 0000 01BE 
+; 0000 01BF 
+; 0000 01C0     R1 = 1; R2 = 1; R3 = 1; R4 = 0;
+;PCODE: $00000397 VOL: 0
+;PCODE: $00000398 VOL: 0
+;PCODE: $00000399 VOL: 0
+;PCODE: $0000039A VOL: 0
+;PCODE: $0000039B VOL: 0
+;PCODE: $0000039C VOL: 0
+;PCODE: $0000039D VOL: 0
+;PCODE: $0000039E VOL: 0
+;PCODE: $0000039F VOL: 0
+; 0000 01C1     delay_ms(1);
+;PCODE: $000003A0 VOL: 0
+;PCODE: $000003A1 VOL: 0
+;PCODE: $000003A2 VOL: 0
+; 0000 01C2     if(C1 == 0){while(C1 == 0){/*do nothing*/}number = 13;}         //13 is back button
+;PCODE: $000003A3 VOL: 0
+;PCODE: $000003A4 VOL: 0
+;PCODE: $000003A5 VOL: 0
+;PCODE: $000003A6 VOL: 0
+;PCODE: $000003A7 VOL: 0
+;PCODE: $000003A8 VOL: 0
+;PCODE: $000003A9 VOL: 0
+;PCODE: $000003AA VOL: 0
+;PCODE: $000003AB VOL: 0
+;PCODE: $000003AC VOL: 0
+;PCODE: $000003AD VOL: 0
+; 0000 01C3     if(C2 == 0){while(C2 == 0){/*do nothing*/}number = 0;}
+;PCODE: $000003AE VOL: 0
+;PCODE: $000003AF VOL: 0
+;PCODE: $000003B0 VOL: 0
+;PCODE: $000003B1 VOL: 0
+;PCODE: $000003B2 VOL: 0
+;PCODE: $000003B3 VOL: 0
+;PCODE: $000003B4 VOL: 0
+;PCODE: $000003B5 VOL: 0
+;PCODE: $000003B6 VOL: 0
+;PCODE: $000003B7 VOL: 0
+;PCODE: $000003B8 VOL: 0
+; 0000 01C4     if(C3 == 0){while(C3 == 0){/*do nothing*/}number = 14;}         //14 is next button
+;PCODE: $000003B9 VOL: 0
+;PCODE: $000003BA VOL: 0
+;PCODE: $000003BB VOL: 0
+;PCODE: $000003BC VOL: 0
+;PCODE: $000003BD VOL: 0
+;PCODE: $000003BE VOL: 0
+;PCODE: $000003BF VOL: 0
+;PCODE: $000003C0 VOL: 0
+;PCODE: $000003C1 VOL: 0
+;PCODE: $000003C2 VOL: 0
+;PCODE: $000003C3 VOL: 0
+;PCODE: $000003C4 VOL: 0
+; 0000 01C5     if(C4 == 0){while(C4 == 0){/*do nothing*/}number = 15;}         //15 is UP button
+;PCODE: $000003C5 VOL: 0
+;PCODE: $000003C6 VOL: 0
+;PCODE: $000003C7 VOL: 0
+;PCODE: $000003C8 VOL: 0
+;PCODE: $000003C9 VOL: 0
+;PCODE: $000003CA VOL: 0
+;PCODE: $000003CB VOL: 0
+;PCODE: $000003CC VOL: 0
+;PCODE: $000003CD VOL: 0
+;PCODE: $000003CE VOL: 0
+;PCODE: $000003CF VOL: 0
+;PCODE: $000003D0 VOL: 0
+; 0000 01C6 
+; 0000 01C7 
+; 0000 01C8     return number;
+;PCODE: $000003D1 VOL: 0
+;PCODE: $000003D2 VOL: 0
+;PCODE: $000003D3 VOL: 0
+; 0000 01C9 
+; 0000 01CA }
+;PCODE: $000003D4 VOL: 0
+;//--------------------------------------TimerCounter2-----------------------------------------------------
+;void Timer2_init(void)
+; 0000 01CD {
+;PCODE: $000003D5 VOL: 0
+;PCODE: $000003D6 VOL: 0
+; 0000 01CE     TCCR2 |= (1 << CS22) | (0 << CS21) | (1 << CS20);        //to have the prescaler as 1:128
+;PCODE: $000003D7 VOL: 0
+;PCODE: $000003D8 VOL: 0
+;PCODE: $000003D9 VOL: 0
+; 0000 01CF                                                             //we leave COM bit as 0 as we do not have output
+; 0000 01D0     TCCR2 |= (0 << WGM21) | (0 << WGM20);                   //normal mode
+;PCODE: $000003DA VOL: 0
+;PCODE: $000003DB VOL: 0
+;PCODE: $000003DC VOL: 0
+; 0000 01D1 
+; 0000 01D2 
+; 0000 01D3     TCNT2 = 0;          //Ftimer2 -> 32.768 KHz / 128 = 0.256KHz
+;PCODE: $000003DD VOL: 0
+;PCODE: $000003DE VOL: 0
+; 0000 01D4                         //Ttimer2 -> 1 / 0.256 KHz = 3.90625 ms
+; 0000 01D5                         //Tovf2 -> 256 * 3.90625 ms = 1000 ms
+; 0000 01D6 
+; 0000 01D7 
+; 0000 01D8     TIMSK = (1 << TOIE2); //to enable interrupt at overflow.
+;PCODE: $000003DF VOL: 0
+;PCODE: $000003E0 VOL: 0
+; 0000 01D9 
+; 0000 01DA     ASSR = (1 << AS2);    //to enable second oscillator
+;PCODE: $000003E1 VOL: 0
+;PCODE: $000003E2 VOL: 0
+; 0000 01DB }
+;PCODE: $000003E3 VOL: 0
+;PCODE: $000003E4 VOL: 0
+;interrupt[TIM2_OVF] void Interrupt(void)            //TimerCounter2 Intterupt for Real Time part
+; 0000 01DD {
+;PCODE: $000003E5 VOL: 0
+;PCODE: $000003E6 VOL: 0
+; 0000 01DE         ss++;
+;PCODE: $000003E7 VOL: 0
+; 0000 01DF         if (ss >= 60)
+;PCODE: $000003E8 VOL: 0
+;PCODE: $000003E9 VOL: 0
+;PCODE: $000003EA VOL: 0
+; 0000 01E0         {
+; 0000 01E1             ss = 0;
+;PCODE: $000003EB VOL: 0
+; 0000 01E2             mm++;
+;PCODE: $000003EC VOL: 0
+; 0000 01E3         }
+; 0000 01E4         else if (mm >= 60)
+;PCODE: $000003ED VOL: 0
+;PCODE: $000003EE VOL: 0
+;PCODE: $000003EF VOL: 0
+;PCODE: $000003F0 VOL: 0
+;PCODE: $000003F1 VOL: 0
+; 0000 01E5         {
+; 0000 01E6             mm = 0;
+;PCODE: $000003F2 VOL: 0
+; 0000 01E7             hh++;
+;PCODE: $000003F3 VOL: 0
+; 0000 01E8         }
+; 0000 01E9         else if (hh >= 24)
+;PCODE: $000003F4 VOL: 0
+;PCODE: $000003F5 VOL: 0
+;PCODE: $000003F6 VOL: 0
+;PCODE: $000003F7 VOL: 0
+;PCODE: $000003F8 VOL: 0
+; 0000 01EA         {
+; 0000 01EB             hh = 0;
+;PCODE: $000003F9 VOL: 0
+; 0000 01EC         }
+; 0000 01ED         //each 1 msecond interrupt occurs
+; 0000 01EE 
+; 0000 01EF         inactivity_counter++;
+;PCODE: $000003FA VOL: 0
+;PCODE: $000003FB VOL: 0
+;PCODE: $000003FC VOL: 0
+;PCODE: $000003FD VOL: 0
+;PCODE: $000003FE VOL: 0
+;PCODE: $000003FF VOL: 0
+; 0000 01F0 
+; 0000 01F1         reset_counter--;
+;PCODE: $00000400 VOL: 0
+; 0000 01F2 
+; 0000 01F3 }
+;PCODE: $00000401 VOL: 0
+;PCODE: $00000402 VOL: 0
+;PCODE: $00000403 VOL: 0
+;//--------------------------------------Motor Direction---------------------------------------------------
+;void Timer1_init(void)
+; 0000 01F6 {
+;PCODE: $00000404 VOL: 0
+;PCODE: $00000405 VOL: 0
+; 0000 01F7     DDRD |= (1 << DDD4) | (1 << DDD5);                  //the pins of OC1B OC1A
+;PCODE: $00000406 VOL: 0
+;PCODE: $00000407 VOL: 0
+;PCODE: $00000408 VOL: 0
+; 0000 01F8 
+; 0000 01F9     TCCR1A |= (1 << WGM11) | (0 << WGM10);            //waveform generation mode 14
+;PCODE: $00000409 VOL: 0
+;PCODE: $0000040A VOL: 0
+;PCODE: $0000040B VOL: 0
+; 0000 01FA     TCCR1B |= (1 << WGM13) | (1 << WGM12);
+;PCODE: $0000040C VOL: 0
+;PCODE: $0000040D VOL: 0
+;PCODE: $0000040E VOL: 0
+; 0000 01FB 
+; 0000 01FC     TCCR1A |= (1 << COM1A1) | (1 << COM1B1) | (0 << COM1A0) | (0 << COM1B0);    //clear on compare match set at bottom
+;PCODE: $0000040F VOL: 0
+;PCODE: $00000410 VOL: 0
+;PCODE: $00000411 VOL: 0
+; 0000 01FD 
+; 0000 01FE     TCCR1B |= (0 << CS12) | (1 << CS11) | (0 << CS10);                          //PS 1:8
+;PCODE: $00000412 VOL: 0
+;PCODE: $00000413 VOL: 0
+;PCODE: $00000414 VOL: 0
+; 0000 01FF 
+; 0000 0200     ICR1_access(10000);                                     //50Hz frequency
+;PCODE: $00000415 VOL: 0
+;PCODE: $00000416 VOL: 0
+; 0000 0201 
+; 0000 0202     OCR1A_access(servo_pos_min);
+;PCODE: $00000417 VOL: 0
+;PCODE: $00000418 VOL: 0
+; 0000 0203     OCR1B_access(servo_pos_min);
+;PCODE: $00000419 VOL: 0
+;PCODE: $0000041A VOL: 0
+; 0000 0204     TCNT1_access(0);
+;PCODE: $0000041B VOL: 0
+;PCODE: $0000041C VOL: 0
+;PCODE: $0000041D VOL: 0
+; 0000 0205 }
+;PCODE: $0000041E VOL: 0
+;PCODE: $0000041F VOL: 0
+;
+;void ICR1_access(unsigned int input_data)
+; 0000 0208 {
+;PCODE: $00000420 VOL: 0
+;PCODE: $00000421 VOL: 0
+; 0000 0209     unsigned char interrupt_status = 0;
+; 0000 020A     interrupt_status = SREG;            //to store the mode of SREG
+;PCODE: $00000422 VOL: 0
+;PCODE: $00000423 VOL: 0
+;	input_data -> Y+1
+;	interrupt_status -> R17
+;PCODE: $00000424 VOL: 0
+;PCODE: $00000425 VOL: 0
+;PCODE: $00000426 VOL: 0
+;PCODE: $00000427 VOL: 0
+; 0000 020B 
+; 0000 020C     #asm("CLI")                         //disable global interrupt
+;PCODE: $00000428 VOL: 0
+	CLI
+;PCODE: $00000429 VOL: 0
+; 0000 020D 
+; 0000 020E     ICR1H = (unsigned char) (input_data >> 8);  //most 8 significant bits will be stored in ICR1H
+;PCODE: $0000042A VOL: 0
+;PCODE: $0000042B VOL: 0
+;PCODE: $0000042C VOL: 0
+; 0000 020F     ICR1L = (unsigned char) input_data;         //least 8 significant bits will be stored in ICR1L
+;PCODE: $0000042D VOL: 0
+;PCODE: $0000042E VOL: 0
+; 0000 0210 
+; 0000 0211 
+; 0000 0212     SREG = interrupt_status;
+;PCODE: $0000042F VOL: 0
+;PCODE: $00000430 VOL: 0
+; 0000 0213 
+; 0000 0214 
+; 0000 0215 }
+;PCODE: $00000431 VOL: 0
+;PCODE: $00000432 VOL: 0
+;PCODE: $00000433 VOL: 0
+;PCODE: $00000434 VOL: 0
+;PCODE: $00000435 VOL: 0
+;
+;void OCR1A_access(unsigned int input_data)
+; 0000 0218 {
+;PCODE: $00000436 VOL: 0
+;PCODE: $00000437 VOL: 0
+; 0000 0219     unsigned char interrupt_status = 0;
+; 0000 021A     interrupt_status = SREG;            //to store the mode of SREG
+;PCODE: $00000438 VOL: 0
+;PCODE: $00000439 VOL: 0
+;	input_data -> Y+1
+;	interrupt_status -> R17
+;PCODE: $0000043A VOL: 0
+;PCODE: $0000043B VOL: 0
+;PCODE: $0000043C VOL: 0
+;PCODE: $0000043D VOL: 0
+; 0000 021B 
+; 0000 021C     #asm("CLI")                         //disable global interrupt
+;PCODE: $0000043E VOL: 0
+	CLI
+;PCODE: $0000043F VOL: 0
+; 0000 021D 
+; 0000 021E     OCR1A = input_data;                 //16 bit access available
+;PCODE: $00000440 VOL: 0
+;PCODE: $00000441 VOL: 0
+; 0000 021F 
+; 0000 0220 
+; 0000 0221     SREG = interrupt_status;
+;PCODE: $00000442 VOL: 0
+;PCODE: $00000443 VOL: 0
+; 0000 0222 
+; 0000 0223 
+; 0000 0224 }
+;PCODE: $00000444 VOL: 0
+;PCODE: $00000445 VOL: 0
+;PCODE: $00000446 VOL: 0
+;PCODE: $00000447 VOL: 0
+;PCODE: $00000448 VOL: 0
+;
+;void OCR1B_access(unsigned int input_data)
+; 0000 0227 {
+;PCODE: $00000449 VOL: 0
+;PCODE: $0000044A VOL: 0
+; 0000 0228     unsigned char interrupt_status = 0;
+; 0000 0229     interrupt_status = SREG;            //to store the mode of SREG
+;PCODE: $0000044B VOL: 0
+;PCODE: $0000044C VOL: 0
+;	input_data -> Y+1
+;	interrupt_status -> R17
+;PCODE: $0000044D VOL: 0
+;PCODE: $0000044E VOL: 0
+;PCODE: $0000044F VOL: 0
+;PCODE: $00000450 VOL: 0
+; 0000 022A 
+; 0000 022B     #asm("CLI")                         //disable global interrupt
+;PCODE: $00000451 VOL: 0
+	CLI
+;PCODE: $00000452 VOL: 0
+; 0000 022C 
+; 0000 022D     OCR1B = input_data;
+;PCODE: $00000453 VOL: 0
+;PCODE: $00000454 VOL: 0
+; 0000 022E 
+; 0000 022F 
+; 0000 0230     SREG = interrupt_status;
+;PCODE: $00000455 VOL: 0
+;PCODE: $00000456 VOL: 0
+; 0000 0231 
+; 0000 0232 
+; 0000 0233 }
+;PCODE: $00000457 VOL: 0
+;PCODE: $00000458 VOL: 0
+;PCODE: $00000459 VOL: 0
+;PCODE: $0000045A VOL: 0
+;PCODE: $0000045B VOL: 0
+;
+;void TCNT1_access(unsigned int input_data)
+; 0000 0236 {
+;PCODE: $0000045C VOL: 0
+;PCODE: $0000045D VOL: 0
+; 0000 0237     unsigned char interrupt_status = 0;
+; 0000 0238     interrupt_status = SREG;            //to store the mode of SREG
+;PCODE: $0000045E VOL: 0
+;PCODE: $0000045F VOL: 0
+;	input_data -> Y+1
+;	interrupt_status -> R17
+;PCODE: $00000460 VOL: 0
+;PCODE: $00000461 VOL: 0
+;PCODE: $00000462 VOL: 0
+;PCODE: $00000463 VOL: 0
+; 0000 0239 
+; 0000 023A     #asm("CLI")                         //disable global interrupt
+;PCODE: $00000464 VOL: 0
+	CLI
+;PCODE: $00000465 VOL: 0
+; 0000 023B 
+; 0000 023C     TCNT1 = input_data;
+;PCODE: $00000466 VOL: 0
+;PCODE: $00000467 VOL: 0
+; 0000 023D 
+; 0000 023E 
+; 0000 023F     SREG = interrupt_status;
+;PCODE: $00000468 VOL: 0
+;PCODE: $00000469 VOL: 0
+; 0000 0240 
+; 0000 0241 }
+;PCODE: $0000046A VOL: 0
+;PCODE: $0000046B VOL: 0
+;PCODE: $0000046C VOL: 0
+;PCODE: $0000046D VOL: 0
+;PCODE: $0000046E VOL: 0
+;//--------------------------------------LM35--------------------------------------------------------------
+;void ADC_init(void)
+; 0000 0244 {
+;PCODE: $0000046F VOL: 0
+;PCODE: $00000470 VOL: 0
+; 0000 0245     ADMUX |= (0 << MUX0) | (1 << MUX1) | (1 << MUX2) | (0 << MUX3);         //single Ended Input ADC6
+;PCODE: $00000471 VOL: 0
+;PCODE: $00000472 VOL: 0
+;PCODE: $00000473 VOL: 0
+; 0000 0246     ADMUX |= (1 << REFS0) | (0 << REFS1);               //Reference voltage is supplied with AVCC
+;PCODE: $00000474 VOL: 0
+;PCODE: $00000475 VOL: 0
+; 0000 0247 
+; 0000 0248     ADCSRA |= (0 << ADPS0) | (1 << ADPS1) | (1 << ADPS2);           //prescaler of 64 -> 4000/64 (50KHz-200KHz)
+;PCODE: $00000476 VOL: 0
+;PCODE: $00000477 VOL: 0
+;PCODE: $00000478 VOL: 0
+; 0000 0249 
+; 0000 024A     ADCSRA |= (1 << ADEN);              //ADC Enable
+;PCODE: $00000479 VOL: 0
+;PCODE: $0000047A VOL: 0
+; 0000 024B }
+;PCODE: $0000047B VOL: 0
+;PCODE: $0000047C VOL: 0
+;
+;unsigned int ADC_conversion(void)
+; 0000 024E {
+;PCODE: $0000047D VOL: 0
+;PCODE: $0000047E VOL: 0
+; 0000 024F     unsigned int adc_result;
+; 0000 0250     unsigned char sreg_status;         //because 16bit access is necessary
+; 0000 0251 
+; 0000 0252     ADCSRA |= (1 << ADSC);              //start conversion
+;PCODE: $0000047F VOL: 0
+;	adc_result -> R16,R17
+;	sreg_status -> R19
+;PCODE: $00000480 VOL: 0
+;PCODE: $00000481 VOL: 0
+; 0000 0253 
+; 0000 0254     while((ADCSRA & (1 << ADIF)) == 0)
+;PCODE: $00000482 VOL: 0
+;PCODE: $00000483 VOL: 0
+;PCODE: $00000484 VOL: 0
+;PCODE: $00000485 VOL: 0
+; 0000 0255     {
+; 0000 0256         //Do nothing
+; 0000 0257     }
+;PCODE: $00000486 VOL: 0
+;PCODE: $00000487 VOL: 0
+; 0000 0258 
+; 0000 0259     ADCSRA |= (1 << ADIF);              //clear the flag of conversion
+;PCODE: $00000488 VOL: 0
+;PCODE: $00000489 VOL: 0
+; 0000 025A 
+; 0000 025B     sreg_status = SREG;
+;PCODE: $0000048A VOL: 0
+;PCODE: $0000048B VOL: 0
+; 0000 025C     #asm("CLI")
+;PCODE: $0000048C VOL: 0
+	CLI
+;PCODE: $0000048D VOL: 0
+; 0000 025D 
+; 0000 025E     adc_result = ADCW;
+;PCODE: $0000048E VOL: 0
+;PCODE: $0000048F VOL: 0
+; 0000 025F 
+; 0000 0260     SREG = sreg_status;
+;PCODE: $00000490 VOL: 0
+;PCODE: $00000491 VOL: 0
+; 0000 0261 
+; 0000 0262     return adc_result;
+;PCODE: $00000492 VOL: 0
+;PCODE: $00000493 VOL: 0
+;PCODE: $00000494 VOL: 0
+;PCODE: $00000495 VOL: 0
+; 0000 0263 }
+;PCODE: $00000496 VOL: 0
+;//--------------------------------------UART--------------------------------------------------------------
+;void UART_init(void)
+; 0000 0266 {
+;PCODE: $00000497 VOL: 0
+;PCODE: $00000498 VOL: 0
+; 0000 0267     UCSRA = 0x00;
+;PCODE: $00000499 VOL: 0
+;PCODE: $0000049A VOL: 0
+; 0000 0268 
+; 0000 0269     UCSRB |= (0 << UCSZ2);                  //UCSZ2:0 is defined to have 8bit frame size
+;PCODE: $0000049B VOL: 0
+;PCODE: $0000049C VOL: 0
+;PCODE: $0000049D VOL: 0
+; 0000 026A     UCSRB |= (1 << TXEN) | (1 << RXEN);     //Transmitter and Receiver enabled
+;PCODE: $0000049E VOL: 0
+;PCODE: $0000049F VOL: 0
+;PCODE: $000004A0 VOL: 0
+; 0000 026B     UCSRB |= (1 << RXCIE);                   //Enable interrupt of Receiving data
+;PCODE: $000004A1 VOL: 0
+;PCODE: $000004A2 VOL: 0
+; 0000 026C 
+; 0000 026D     UCSRC |= (1 << UCSZ0) | (1 << UCSZ1);
+;PCODE: $000004A3 VOL: 0
+;PCODE: $000004A4 VOL: 0
+;PCODE: $000004A5 VOL: 0
+; 0000 026E     UCSRC |= (1 << USBS);                   //to set stop bit as 1 bit
+;PCODE: $000004A6 VOL: 0
+;PCODE: $000004A7 VOL: 0
+;PCODE: $000004A8 VOL: 0
+; 0000 026F     UCSRC |= (0 << UMSEL);                  //Asynchronous mode
+;PCODE: $000004A9 VOL: 0
+;PCODE: $000004AA VOL: 0
+;PCODE: $000004AB VOL: 0
+; 0000 0270 
+; 0000 0271     UBRRH = 0;
+;PCODE: $000004AC VOL: 0
+;PCODE: $000004AD VOL: 0
+; 0000 0272     UBRRL = 25;                             //because we want the baud rate to be 9600 (Baud rate = Fosc / 16*(UBRR+1))
+;PCODE: $000004AE VOL: 0
+;PCODE: $000004AF VOL: 0
+; 0000 0273 }
+;PCODE: $000004B0 VOL: 0
+;PCODE: $000004B1 VOL: 0
+;
+;void UART_write(unsigned char input_data)
+; 0000 0276 {
+;PCODE: $000004B2 VOL: 0
+;PCODE: $000004B3 VOL: 0
+; 0000 0277     UDR = input_data;
+;PCODE: $000004B4 VOL: 0
+;	input_data -> Y+0
+;PCODE: $000004B5 VOL: 0
+;PCODE: $000004B6 VOL: 0
+; 0000 0278 
+; 0000 0279     while((UCSRA & (1 << TXC)) == 0)
+;PCODE: $000004B7 VOL: 0
+;PCODE: $000004B8 VOL: 0
+;PCODE: $000004B9 VOL: 0
+;PCODE: $000004BA VOL: 0
+; 0000 027A     {
+; 0000 027B         //Do nothing till the Transmission is completed
+; 0000 027C     }
+;PCODE: $000004BB VOL: 0
+;PCODE: $000004BC VOL: 0
+; 0000 027D 
+; 0000 027E     UCSRA |= (1 << TXC);        //Clear by writing a 1 to its bit location (it can be cleared when an interrupt occurs)
+;PCODE: $000004BD VOL: 0
+;PCODE: $000004BE VOL: 0
+; 0000 027F }
+;PCODE: $000004BF VOL: 0
+;PCODE: $000004C0 VOL: 0
+;PCODE: $000004C1 VOL: 0
+;
+;unsigned char UART_read(void)
+; 0000 0282 {
+;PCODE: $000004C2 VOL: 0
+;PCODE: $000004C3 VOL: 0
+; 0000 0283     while((UCSRA & (1 << RXC)) == 0)
+;PCODE: $000004C4 VOL: 0
+;PCODE: $000004C5 VOL: 0
+;PCODE: $000004C6 VOL: 0
+;PCODE: $000004C7 VOL: 0
+; 0000 0284     {
+; 0000 0285         //Do nothing till the Receive is completed
+; 0000 0286     }
+;PCODE: $000004C8 VOL: 0
+;PCODE: $000004C9 VOL: 0
+; 0000 0287 
+; 0000 0288     return UDR;
+;PCODE: $000004CA VOL: 0
+;PCODE: $000004CB VOL: 0
+; 0000 0289 }
+;PCODE: $000004CC VOL: 0
+;
+;interrupt[12] void UART_RX_interrupt(void)
+; 0000 028C {
+;PCODE: $000004CD VOL: 0
+;PCODE: $000004CE VOL: 0
+; 0000 028D     RX_data = UDR;
+;PCODE: $000004CF VOL: 0
+;PCODE: $000004D0 VOL: 0
+; 0000 028E 
+; 0000 028F     if(RX_data != '\r')
+;PCODE: $000004D1 VOL: 0
+;PCODE: $000004D2 VOL: 0
+;PCODE: $000004D3 VOL: 0
+; 0000 0290     {
+; 0000 0291         RX_data_array[RX_data_index] = RX_data;
+;PCODE: $000004D4 VOL: 0
+;PCODE: $000004D5 VOL: 0
+;PCODE: $000004D6 VOL: 0
+;PCODE: $000004D7 VOL: 0
+;PCODE: $000004D8 VOL: 0
+; 0000 0292         RX_data_index++;
+;PCODE: $000004D9 VOL: 0
+;PCODE: $000004DA VOL: 0
+;PCODE: $000004DB VOL: 0
+; 0000 0293     }
+; 0000 0294     else
+;PCODE: $000004DC VOL: 0
+;PCODE: $000004DD VOL: 0
+; 0000 0295     {
+; 0000 0296         RX_data_array[RX_data_index] = '\0';
+;PCODE: $000004DE VOL: 0
+;PCODE: $000004DF VOL: 0
+;PCODE: $000004E0 VOL: 0
+;PCODE: $000004E1 VOL: 0
+;PCODE: $000004E2 VOL: 0
+; 0000 0297         RX_data_index = 0;
+;PCODE: $000004E3 VOL: 0
+;PCODE: $000004E4 VOL: 0
+; 0000 0298         RX_flag = true;
+;PCODE: $000004E5 VOL: 0
+;PCODE: $000004E6 VOL: 0
+; 0000 0299     }
+;PCODE: $000004E7 VOL: 0
+; 0000 029A }
+;PCODE: $000004E8 VOL: 0
+;PCODE: $000004E9 VOL: 0
+;PCODE: $000004EA VOL: 0
+;
