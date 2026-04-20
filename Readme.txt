@@ -1,10 +1,10 @@
-ATmega16 Multi-Function Embedded System
+# ATmega16 Multi-Function Embedded System
 
 This project is a menu-driven embedded system built using the ATmega16 microcontroller. The system integrates several peripherals including a keypad, LCD display, temperature sensor, servo motor, and UART communication to demonstrate multiple embedded functionalities in a single application.
 
 The user interacts with the system through a 4×4 matrix keypad and a 16×2 LCD, selecting different operating modes from a simple menu interface.
 
-Hardware Used
+# Hardware Used
   ATmega16 Microcontroller
   16×2 Character LCD
   4×4 Matrix Keypad
@@ -15,7 +15,7 @@ Hardware Used
   UART Communication Interface
   32.768 kHz Crystal Oscillator (for RTC using Timer2)
 
-Features
+# Features
   Real-Time Clock (RTC)
   Implemented using Timer2 interrupt with an external crystal oscillator
   Displays current time on the LCD
